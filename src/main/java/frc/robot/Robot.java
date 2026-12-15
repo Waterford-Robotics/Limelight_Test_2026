@@ -5,8 +5,9 @@
 package frc.robot;
 
 import com.ctre.phoenix6.HootAutoReplay;
+import com.ctre.phoenix6.Utils;
 
-import edu.wpi.first.math.util.Units;
+import edu.wpi.first.math.VecBuilder;
 import edu.wpi.first.wpilibj.TimedRobot;
 import edu.wpi.first.wpilibj.smartdashboard.Field2d;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
@@ -24,7 +25,7 @@ public class Robot extends TimedRobot {
         .withTimestampReplay()
         .withJoystickReplay();
 
-    private final boolean kUseLimelight = false;
+    private final boolean kUseLimelight = true;
 
     public Robot() {
         m_robotContainer = new RobotContainer();
@@ -37,15 +38,25 @@ public class Robot extends TimedRobot {
         CommandScheduler.getInstance().run();
         m_field.setRobotPose(m_robotContainer.drivetrain.getState().Pose);
 
-        /*
-         * This example of adding Limelight is very simple and may not be sufficient for on-field use.
-         * Users typically need to provide a standard deviation that scales with the distance to target
-         * and changes with number of tags available.
-         *
-         * This example is sufficient to show that vision integration is possible, though exact implementation
-         * of how to use vision should be tuned per-robot and to the team's specification.
-         */
-        
+        if (kUseLimelight) {
+            var llMeasurement = LimelightHelpers.getBotPoseEstimate_wpiBlue("limelight");
+            if (llMeasurement != null && llMeasurement.tagCount > 0) {
+               
+                boolean rejectUpdate = llMeasurement.tagCount == 1
+                    && llMeasurement.rawFiducials.length == 1
+                    && llMeasurement.rawFiducials[0].ambiguity > 0.7;
+
+                if (!rejectUpdate) {
+                    m_robotContainer.drivetrain.setVisionMeasurementStdDevs(
+                        VecBuilder.fill(0.5, 0.5, 9999999)
+                    );
+                    m_robotContainer.drivetrain.addVisionMeasurement(
+                        llMeasurement.pose,
+                        Utils.fpgaToCurrentTime(llMeasurement.timestampSeconds)
+                    );
+                }
+            }
+        }
     }
 
     @Override
